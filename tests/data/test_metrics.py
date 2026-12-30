@@ -603,6 +603,33 @@ def test_calculate_max_drawdown2():
 
 
 @pytest.mark.parametrize(
+    "profits,high_day,high_value,drawdown_abs",
+    [
+        # Last trade sets a new high - the high is reached with the last trade
+        ([10.0, 10.0, 10.0, 10.0], 3, 40.0, 0.0),
+        ([-5.0, -5.0, 10.0, 20.0], 3, 20.0, 0.0),
+        # Last trade is a loss - the high was reached with the trade before
+        ([10.0, 10.0, 10.0, -5.0], 2, 30.0, 5.0),
+        # High was reached with the first trade, and was not recovered since
+        ([10.0, -5.0, 2.0, 1.0], 0, 10.0, 2.0),
+        # Single trade
+        ([10.0], 0, 10.0, 0.0),
+    ],
+)
+def test_calculate_max_drawdown_current_high_date(profits, high_day, high_value, drawdown_abs):
+    init_date = datetime(2020, 1, 1, tzinfo=UTC)
+    dates = [init_date + timedelta(days=i) for i in range(len(profits))]
+    df = DataFrame(zip(profits, dates, strict=True), columns=["profit_abs", "close_date"])
+
+    drawdown = calculate_max_drawdown(df, starting_balance=1000)
+
+    # current_high_date must be the date current_high_value was reached
+    assert drawdown.current_high_date == init_date + timedelta(days=high_day)
+    assert pytest.approx(drawdown.current_high_value) == high_value
+    assert pytest.approx(drawdown.current_drawdown_abs) == drawdown_abs
+
+
+@pytest.mark.parametrize(
     "profits,relative,highd,lowdays,result,result_rel",
     [
         ([0.0, -500.0, 500.0, 10000.0, -1000.0], False, 3, 4, 1000.0, 0.090909),
